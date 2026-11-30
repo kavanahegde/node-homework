@@ -87,7 +87,13 @@ async function index(req, res, next) {
       }),
     ]);
 
-const pages = Math.ceil(total / limit);
+    if (total === 0) {
+      return res.status(404).json({
+        message: "No tasks found",
+      });
+    }
+
+    const pages = Math.ceil(total / limit);
 
     return res.status(200).json({
       tasks,
@@ -211,7 +217,9 @@ async function deleteTask(req, res, next) {
       },
     });
 
-    return res.status(200).json({ message: 'Task deleted successfully' });
+    return res.status(200).json({
+      message: 'Task deleted successfully',
+    });
   } catch (err) {
     if (err.code === 'P2025') {
       return res.status(404).json({
