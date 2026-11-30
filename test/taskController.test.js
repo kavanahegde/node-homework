@@ -226,8 +226,13 @@ describe("test updating and deleting tasks", () => {
 
     await waitForRouteHandlerCompletion(update, req, saveRes);
 
-    expect(saveRes.statusCode).toBe(200);
-    expect(saveRes._getJSONData().isCompleted).toBe(true);
+    expect({
+      statusCode: saveRes.statusCode,
+      isCompleted: saveRes._getJSONData().isCompleted,
+    }).toEqual({
+      statusCode: 200,
+      isCompleted: true,
+    });
   });
 
   it("29. User2 cannot update User1's task.", async () => {
