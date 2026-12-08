@@ -1,0 +1,7 @@
+Assignment 10 – Project Summary
+
+Deployed Render URL:
+https://node-homework-h0tr.onrender.com
+
+GitHub Pull Request:
+https://github.com/kavanahegde/node-homework/pull/10
