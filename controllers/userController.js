@@ -1,21 +1,28 @@
 const crypto = require('crypto');
+const { promisify } = require('util');
 const { randomUUID } = require('crypto');
 const jwt = require('jsonwebtoken');
-const { promisify } = require('util');
+
 const scrypt = promisify(crypto.scrypt);
 const { userSchema } = require('../validation/userSchema');
 const prisma = require('../db/prisma');
 
 const cookieFlags = (req) => {
   return {
-    httpOnly: true,
+    ...(process.env.NODE_ENV === 'production' && {
+      domain: req.hostname,
+    }),
     secure: process.env.NODE_ENV === 'production',
-    sameSite: 'Strict',
+    sameSite: process.env.NODE_ENV === 'production' ? 'None' : 'Lax',
   };
 };
 
 const setJwtCookie = (req, res, user) => {
-  const payload = { id: user.id, csrfToken: randomUUID() };
+  const payload = {
+    id: user.id,
+    csrfToken: randomUUID(),
+  };
+
   const token = jwt.sign(payload, process.env.JWT_SECRET, {
     expiresIn: '1h',
   });
@@ -31,7 +38,7 @@ const setJwtCookie = (req, res, user) => {
 async function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
   const key = await scrypt(password, salt, 64);
-  return `${salt}:${key.toString('hex')}`;
+  return salt + ':' + key.toString('hex');
 }
 
 async function verifyPassword(password, storedPassword) {
@@ -60,18 +67,64 @@ async function verifyPassword(password, storedPassword) {
 }
 
 async function register(req, res, next) {
-  const { error, value } = userSchema.validate(req.body, {
-    abortEarly: false,
-  });
-
-  if (error) {
-    return res.status(400).json({
-      message: 'Validation failed',
-      details: error.details,
-    });
-  }
-
   try {
+    // Assignment 10: reCAPTCHA verification
+    let isPerson = false;
+
+    if (req.body.recaptchaToken) {
+      const token = req.body.recaptchaToken;
+      const params = new URLSearchParams();
+
+      params.append('secret', process.env.RECAPTCHA_SECRET);
+      params.append('response', token);
+      params.append('remoteip', req.ip);
+
+      const response = await fetch(
+        'https://www.google.com/recaptcha/api/siteverify',
+        {
+          method: 'POST',
+          body: params.toString(),
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+        },
+      );
+
+      const data = await response.json();
+
+      console.log('reCAPTCHA success:', data.success);
+      console.log('reCAPTCHA error codes:', data['error-codes']);
+
+      if (data.success) {
+        isPerson = true;
+      }
+
+      delete req.body.recaptchaToken;
+    } else if (
+      process.env.RECAPTCHA_BYPASS &&
+      req.get('X-Recaptcha-Test') === process.env.RECAPTCHA_BYPASS
+    ) {
+      isPerson = true;
+    }
+
+    if (!isPerson) {
+      return res.status(400).json({
+        message: 'Bot verification failed. Please complete the reCAPTCHA.',
+      });
+    }
+
+    // Validate user information
+    const { error, value } = userSchema.validate(req.body, {
+      abortEarly: false,
+    });
+
+    if (error) {
+      return res.status(400).json({
+        message: 'Validation failed',
+        details: error.details,
+      });
+    }
+
     const hashedPassword = await hashPassword(value.password);
     const email = value.email.trim().toLowerCase();
 
@@ -135,15 +188,20 @@ async function register(req, res, next) {
       return { user, welcomeTasks };
     });
 
+    // Create JWT cookie and CSRF token
     const csrfToken = setJwtCookie(req, res, result.user);
 
-    return res.status(201).json({
-      user: result.user,
+    const publicUser = {
       name: result.user.name,
       email: result.user.email,
-      csrfToken,
+      createdAt: result.user.createdAt,
+    };
+
+    return res.status(201).json({
+      user: publicUser,
       welcomeTasks: result.welcomeTasks,
       transactionStatus: 'success',
+      csrfToken,
     });
   } catch (err) {
     if (err.code === 'P2002') {

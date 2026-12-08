@@ -1,16 +1,27 @@
 const express = require('express');
+
 const cookieParser = require('cookie-parser');
+
 const helmet = require('helmet');
+
 const { xss } = require('express-xss-sanitizer');
+
 const { rateLimit } = require('express-rate-limit');
 
 const prisma = require('./db/prisma');
+
 const notFound = require('./middleware/not-found');
+
 const errorHandler = require('./middleware/error-handler');
+
 const timeRoutes = require('./routes/timeRoutes');
+
 const userRoutes = require('./routes/userRoutes');
+
 const taskRoutes = require('./routes/taskRoutes');
+
 const analyticsRoutes = require('./routes/analyticsRoutes');
+
 const jwtMiddleware = require('./middleware/jwtMiddleware');
 
 const app = express();
@@ -23,8 +34,11 @@ app.use(rateLimit({
 }));
 
 app.use(helmet());
+
 app.use(cookieParser());
-app.use(express.json());
+
+app.use(express.json({ limit: '1mb' }));
+
 app.use(xss());
 
 app.use((req, res, next) => {
@@ -50,11 +64,15 @@ app.post('/testpost', (req, res) => {
 });
 
 app.use('/api', timeRoutes);
+
 app.use('/api/users', userRoutes);
+
 app.use('/api/tasks', jwtMiddleware, taskRoutes);
+
 app.use('/api/analytics', jwtMiddleware, analyticsRoutes);
 
 app.use(notFound);
+
 app.use(errorHandler);
 
 const PORT = process.env.PORT || 3000;
@@ -68,7 +86,6 @@ const server = app.listen(PORT, () => {
 if (require.main === module) {
   const shutdown = async () => {
     console.log('Shutting down server...');
-
     server.close();
     await prisma.$disconnect();
     process.exit(0);

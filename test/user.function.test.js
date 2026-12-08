@@ -28,7 +28,10 @@ describe("register a user", () => {
       password: "Pa$$word20",
     };
 
-    saveRes = await agent.post("/api/users/register").send(newUser);
+    saveRes = await agent
+      .post("/api/users/register")
+      .set("X-Recaptcha-Test", process.env.RECAPTCHA_BYPASS)
+      .send(newUser);
     csrfToken = saveRes.body.csrfToken;
 
     expect(saveRes.status).toBe(201);
