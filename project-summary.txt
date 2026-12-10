@@ -1,0 +1,24 @@
+Assignment 11 – Project Summary
+
+Project:
+Task Manager API
+
+Deployed Render URL:
+https://node-homework-h0tr.onrender.com
+
+Extra Feature – Swagger API Documentation:
+Added interactive API documentation using Swagger UI, swagger-jsdoc, and swagger-ui-express.
+
+How to test:
+1. Start the application.
+2. Open http://localhost:3000/api-docs/
+3. Review the Users, Tasks, and Analytics endpoints.
+4. Use the documented request parameters and schemas to explore the API.
+
+API Documentation:
+GET /api-docs/
+
+The documentation covers user registration and login, task CRUD operations, bulk task creation, user analytics, pagination, and task search.
+
+Automated Tests:
+All 39 tests pass across 3 test suites.
