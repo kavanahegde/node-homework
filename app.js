@@ -1,27 +1,18 @@
 const express = require('express');
-
 const cookieParser = require('cookie-parser');
-
 const helmet = require('helmet');
-
 const { xss } = require('express-xss-sanitizer');
-
 const { rateLimit } = require('express-rate-limit');
+const swaggerUi = require('swagger-ui-express');
+const swaggerSpec = require('./swagger');
 
 const prisma = require('./db/prisma');
-
 const notFound = require('./middleware/not-found');
-
 const errorHandler = require('./middleware/error-handler');
-
 const timeRoutes = require('./routes/timeRoutes');
-
 const userRoutes = require('./routes/userRoutes');
-
 const taskRoutes = require('./routes/taskRoutes');
-
 const analyticsRoutes = require('./routes/analyticsRoutes');
-
 const jwtMiddleware = require('./middleware/jwtMiddleware');
 
 const app = express();
@@ -34,11 +25,8 @@ app.use(rateLimit({
 }));
 
 app.use(helmet());
-
 app.use(cookieParser());
-
 app.use(express.json({ limit: '1mb' }));
-
 app.use(xss());
 
 app.use((req, res, next) => {
@@ -50,6 +38,9 @@ app.get('/', (req, res) => {
   res.send('Task Manager API');
 });
 
+// Swagger API documentation
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+
 app.get('/health', async (req, res) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
@@ -60,19 +51,18 @@ app.get('/health', async (req, res) => {
 });
 
 app.post('/testpost', (req, res) => {
-  res.json({ message: 'POST request received', body: req.body });
+  res.json({
+    message: 'POST request received',
+    body: req.body,
+  });
 });
 
 app.use('/api', timeRoutes);
-
 app.use('/api/users', userRoutes);
-
 app.use('/api/tasks', jwtMiddleware, taskRoutes);
-
 app.use('/api/analytics', jwtMiddleware, analyticsRoutes);
 
 app.use(notFound);
-
 app.use(errorHandler);
 
 const PORT = process.env.PORT || 3000;
